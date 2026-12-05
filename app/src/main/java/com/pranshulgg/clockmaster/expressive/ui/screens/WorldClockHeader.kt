@@ -172,7 +172,7 @@ internal fun AnalogueWorldClock(zone: ZoneId, now: Long, modifier: Modifier, act
             while (true) {
                 val nowMs = System.currentTimeMillis()
                 frameTime.longValue = nowMs
-                val animatingHands = ValueAnimator.areAnimatorsEnabled() && motion.durationMillis > 0L && (nowMs - motion.startedAtMillis) < motion.durationMillis
+                val animatingHands = ValueAnimator.areAnimatorsEnabled() && motion.durationMillis > 0L && (nowMs - motion.startedAt) < motion.durationMillis
                 if (animatingHands) {
                     withFrameNanos { frameTime.longValue = System.currentTimeMillis() }
                 } else {
