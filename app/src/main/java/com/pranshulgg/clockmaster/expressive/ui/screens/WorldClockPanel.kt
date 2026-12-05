@@ -120,8 +120,6 @@ import java.util.Locale
  */
 private val LocalWorldHourFormat = androidx.compose.runtime.staticCompositionLocalOf { com.pranshulgg.clockmaster.expressive.data.HourFormat.SYSTEM }
 
-@Composable
-
 data class WorldClockCallbacks(
     val newlyAddedCity: String? = null,
     val onFinishCityEntrance: () -> Unit = {},
