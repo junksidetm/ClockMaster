@@ -29,3 +29,14 @@
   - GitHub Actions run `47497623661` succeeded (`assembleDebug` + `assembleRelease`).
 - **Tablet Verification (`3334d261`):**
   - Installed `com.pranshulgg.clockmaster` `v2.3.0-expressive` (`versionCode=24`, `31,851,615` bytes), whitelisted in `deviceidle`, ART-compiled with `speed-profile`, and launched `MainActivity` (`pid=18577`, `0` errors).
+
+---
+
+### [v2.3.1-expressive-perf - Tablet Alarms Performance & 1Hz Clock Optimization] - 2026-12-05 13:59:00 IST
+- **Status:** Completed (100%)
+- **Optimizations Applied (`2ca1fe6`, `29f9e09`, `ef21a51`):**
+  - `WorldClockHeader.kt`: Replaced continuous 60 FPS `withFrameNanos` loop on `AnalogueWorldClock` with a 1 Hz ticker when idle (running 60 FPS only during the 680 ms `ClockHandMotion` zone-change transition).
+  - `AlarmsScreen.kt`: Short-circuited `FixedEdgeBlurContainer` offscreen FBO compositing on `SDK_INT < 31` (Android 8.1 / Adreno 308), snapped alarm time weights directly between cached `WEIGHT_ON` / `WEIGHT_OFF` cuts instead of rasterizing 20 intermediate variable-font frames, and removed continuous empty-state `infiniteRepeatable` `Zzz` + bell shake loops.
+  - `ExpressiveBridge.kt`: Reduced `HorizontalPager` `beyondViewportPageCount` from `3` to `1`.
+- **CI/CD & Tablet Verification (`3334d261`):**
+  - GitHub Actions run `47498684243` succeeded; installed cleanly onto `3334d261`, whitelisted in `deviceidle`, ART-compiled (`speed-profile`), and launched `MainActivity` (`pid=19677`, `0` errors).
