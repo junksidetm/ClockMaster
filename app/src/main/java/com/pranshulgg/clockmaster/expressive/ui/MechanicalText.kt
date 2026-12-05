@@ -1,6 +1,7 @@
 package com.pranshulgg.clockmaster.expressive.ui
 
 import android.animation.ValueAnimator
+import android.os.Build
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
@@ -160,7 +161,7 @@ internal fun MechanicalText(
                         val edge = (abs(travel) / .75f).coerceIn(0f, 1f)
                         edge * edge * (3f - 2f * edge) * 4f
                     } else 0f
-                    val glyphModifier = Modifier.blur(blur.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded).graphicsLayer {
+                    val glyphModifier = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blur > 0.01f) Modifier.blur(blur.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded) else Modifier).graphicsLayer {
                             rotationX = tilt; cameraDistance = size.height * 8f
                             transformOrigin = TransformOrigin.Center
                         }

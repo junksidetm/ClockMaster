@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -192,15 +193,6 @@ fun ExpressiveHomeShell(
 
     val tzList by timezoneViewModel.timezones.collectAsStateWithLifecycle()
     val cities = remember(tzList) { tzList.map { it.toWorldCity() } }
-
-    val timerItems by timersViewModel.timers.collectAsStateWithLifecycle()
-    val activeTimerItem = timerItems.firstOrNull { it.state == CmTimerState.Running }
-        ?: timerItems.firstOrNull { it.state == CmTimerState.Finished }
-        ?: timerItems.firstOrNull()
-
-    val swRunning by StopwatchRepository.isRunning.collectAsStateWithLifecycle()
-    val swElapsedMs by StopwatchRepository.elapsedMs.collectAsStateWithLifecycle()
-    val swLapsRaw by StopwatchRepository.laps.collectAsStateWithLifecycle()
 
     var draftDuration by remember { mutableStateOf(Duration.ZERO) }
     var newlyAddedCityId by remember { mutableStateOf<String?>(null) }
@@ -458,6 +450,10 @@ fun ExpressiveHomeShell(
                         Tab.WORLD -> Unit
 
                         Tab.TIMERS -> {
+                            val timerItems by timersViewModel.timers.collectAsStateWithLifecycle()
+                            val activeTimerItem = timerItems.firstOrNull { it.state == CmTimerState.Running }
+                                ?: timerItems.firstOrNull { it.state == CmTimerState.Finished }
+                                ?: timerItems.firstOrNull()
                             val nowElapsed by rememberElapsedTicker(active = activeTimerItem?.state == CmTimerState.Running)
                             val clockTimer = remember(activeTimerItem, nowElapsed) {
                                 activeTimerItem?.toClockTimer(nowElapsed)
@@ -537,6 +533,9 @@ fun ExpressiveHomeShell(
                         }
 
                         Tab.STOPWATCH -> {
+                            val swRunning by StopwatchRepository.isRunning.collectAsStateWithLifecycle()
+                            val swElapsedMs by StopwatchRepository.elapsedMs.collectAsStateWithLifecycle()
+                            val swLapsRaw by StopwatchRepository.laps.collectAsStateWithLifecycle()
                             val nowElapsed by rememberElapsedTicker(active = swRunning)
                             val baseNow = SystemClock.elapsedRealtime()
                             val mappedLaps = remember(swLapsRaw) {
@@ -601,7 +600,7 @@ fun ExpressiveHomeShell(
                 ) {
                     HorizontalPager(
                         state = pagerState,
-                        beyondViewportPageCount = 1,
+                        beyondViewportPageCount = 0,
                         key = { Tab.entries[it].key },
                         userScrollEnabled = pageGesturesEnabled,
                         flingBehavior = PagerDefaults.flingBehavior(
@@ -612,8 +611,10 @@ fun ExpressiveHomeShell(
                     ) { pageContent(Tab.entries[it]) }
 
                     if (wideClockPages) {
+                        val isWorldSelected by remember { derivedStateOf { pagerState.currentPage >= Tab.WORLD.ordinal } }
+                        val hideWideClock by remember { derivedStateOf { pagerState.currentPage >= 2 } }
                         WideClockPages(
-                            worldSelected = pagerState.currentPage >= Tab.WORLD.ordinal,
+                            worldSelected = isWorldSelected,
                             clockOnly = true,
                             clockProgress = { (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f) },
                             cities = cities,
@@ -629,13 +630,14 @@ fun ExpressiveHomeShell(
                                     translationX = -(page - 1f).coerceAtLeast(0f) * size.width
                                     alpha = if (page >= 2f) 0f else 1f
                                 }
-                                .then(if (pagerState.currentPage >= 2) Modifier.clearAndSetSemantics {} else Modifier)
+                                .then(if (hideWideClock) Modifier.clearAndSetSemantics {} else Modifier)
                                 .padding(body),
                         )
                     }
                 }
 
-                val dockTab = if (pagerNavigationTarget == null) Tab.entries[pagerState.currentPage] else activeTab
+                val settledPageTab by remember { derivedStateOf { Tab.entries[pagerState.currentPage] } }
+                val dockTab = if (pagerNavigationTarget == null) settledPageTab else activeTab
                 ClockDock(
                     destinations = listOf(Tab.ALARMS, Tab.WORLD, Tab.TIMERS, Tab.STOPWATCH),
                     selected = dockTab,

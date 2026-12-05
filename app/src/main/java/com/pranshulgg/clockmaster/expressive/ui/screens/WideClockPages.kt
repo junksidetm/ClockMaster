@@ -1,6 +1,7 @@
 package com.pranshulgg.clockmaster.expressive.ui.screens
 
 import android.animation.ValueAnimator
+import android.os.Build
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
@@ -98,7 +99,7 @@ internal fun WideClockPages(
             }
         }
     }
-    BoxWithConstraints(modifier.nestedScroll(scrollConnection).fillMaxSize().then(if (clockOnly) Modifier else Modifier.worldClockAmbient(scheme.primary, scheme.surface.luminance() < .5f))) {
+    BoxWithConstraints(modifier.nestedScroll(scrollConnection).fillMaxSize().then(if (clockOnly || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) Modifier else Modifier.worldClockAmbient(scheme.primary, scheme.surface.luminance() < .5f))) {
         val pane = (maxWidth - 24.dp) / 2
         val cityFadeBounds = remember(pane) { cityLightLayerOutsets((pane - 26.dp) / 2) }
         val alarmFadeBounds = remember { LayerOutsets(32.dp) }

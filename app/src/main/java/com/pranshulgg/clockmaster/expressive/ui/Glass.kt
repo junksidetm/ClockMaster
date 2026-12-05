@@ -334,7 +334,7 @@ fun Modifier.luminousElasticClickable(
             translationY = animatedDy * maxTranslatePx
             clip = true
             this.shape = shape
-            compositingStrategy = CompositingStrategy.Offscreen
+            compositingStrategy = if (luminousAlpha > 0.01f || rippleProgress.value < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
         }
         .clip(shape)
         .drawWithContent {

@@ -1,6 +1,7 @@
 package com.pranshulgg.clockmaster.expressive.ui
 
 import android.animation.ValueAnimator
+import android.os.Build
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
@@ -95,7 +96,7 @@ internal fun WorldClockCardTime(text: String, locationKey: String, style: TextSt
 private fun WorldClockReel(char: Char, locationKey: String, rank: Int, selection: Boolean,
     modifier: Modifier, initialChar: Char = char, blurRadius: Dp = 6.dp,
     content: @Composable (Char) -> Unit) {
-    val animate = ValueAnimator.areAnimatorsEnabled()
+    val animate = ValueAnimator.areAnimatorsEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var staged by remember { mutableStateOf(ClockReelTarget(initialChar, locationKey)) }
     LaunchedEffect(char, locationKey) {
         val next = ClockReelTarget(char, locationKey)

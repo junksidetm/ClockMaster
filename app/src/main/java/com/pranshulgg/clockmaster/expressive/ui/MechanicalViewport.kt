@@ -1,5 +1,6 @@
 package com.pranshulgg.clockmaster.expressive.ui
 
+import android.os.Build
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -11,7 +12,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 internal fun Modifier.featheredVerticalViewport(
     active: Boolean,
     fadeHeightFraction: Float = 0.18f,
-): Modifier = if (!active) this else this
+): Modifier = if (!active || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) this else this
     .graphicsLayer {
         compositingStrategy = CompositingStrategy.Offscreen
     }

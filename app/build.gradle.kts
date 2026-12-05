@@ -13,15 +13,30 @@ android {
         applicationId = "com.pranshulgg.clockmaster"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "2.3.0-expressive"
+        versionCode = 25
+        versionName = "2.3.2-expressive"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            val path = System.getenv("RELEASE_STORE_FILE")
+            if (!path.isNullOrBlank()) {
+                storeFile = file(path)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            val hasStore = !System.getenv("RELEASE_STORE_FILE").isNullOrBlank()
+            if (hasStore) signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
