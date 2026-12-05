@@ -20,6 +20,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.font.FontWeight
 import com.pranshulgg.clockmaster.expressive.ui.theme.ClockFace
 import com.pranshulgg.clockmaster.expressive.ui.theme.Numerals
 import kotlinx.coroutines.delay

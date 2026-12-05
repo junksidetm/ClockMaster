@@ -2,7 +2,8 @@ package com.pranshulgg.clockmaster.expressive
 
 import android.content.Intent
 import android.os.SystemClock
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
@@ -356,7 +357,7 @@ fun ExpressiveHomeShell(
                         if (pagerState.currentPage != destination || pagerState.currentPageOffsetFraction != 0f) {
                             pagerState.animateScrollToPage(
                                 destination,
-                                animationSpec = spring(stiffness = 380f, dampingRatio = .86f),
+                                animationSpec = tween(140, easing = FastOutSlowInEasing),
                             )
                         }
                     } finally {
@@ -594,7 +595,7 @@ fun ExpressiveHomeShell(
                         reverseDirection = ld == androidx.compose.ui.unit.LayoutDirection.Ltr,
                         flingBehavior = PagerDefaults.flingBehavior(
                             pagerState,
-                            snapAnimationSpec = spring(stiffness = 380f, dampingRatio = .86f),
+                            snapAnimationSpec = tween(140, easing = FastOutSlowInEasing),
                         ),
                     ),
                 ) {
@@ -605,7 +606,7 @@ fun ExpressiveHomeShell(
                         userScrollEnabled = pageGesturesEnabled,
                         flingBehavior = PagerDefaults.flingBehavior(
                             pagerState,
-                            snapAnimationSpec = spring(stiffness = 380f, dampingRatio = .86f),
+                            snapAnimationSpec = tween(140, easing = FastOutSlowInEasing),
                         ),
                         modifier = Modifier.fillMaxSize(),
                     ) { pageContent(Tab.entries[it]) }

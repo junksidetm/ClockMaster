@@ -73,7 +73,7 @@ internal fun WideClockPages(
         val target = if (worldSelected) 1f else 0f
         if (motion.value == target && !motion.isRunning) return@LaunchedEffect
         if (ValueAnimator.areAnimatorsEnabled())
-            motion.animateTo(target, spring(dampingRatio = 1f, stiffness = 300f, visibilityThreshold = .001f))
+            motion.animateTo(target, tween(140, easing = androidx.compose.animation.core.FastOutSlowInEasing))
         else motion.snapTo(target)
     }
     val scheme = MaterialTheme.colorScheme
@@ -138,7 +138,7 @@ internal fun WideClockPages(
             Box(Modifier.offset {
                 IntOffset(with(density) { (rightClock + (leftClock - rightClock) * (clockProgress?.invoke() ?: motion.value)).roundToPx() },
                     with(density) { top.roundToPx() })
-            }.size(dial).graphicsLayer { alpha = clockAlpha.value; outsets = LayerOutsets(dial * .4f); clip = false }
+            }.size(dial).graphicsLayer { alpha = clockAlpha.value; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { outsets = LayerOutsets(dial * .4f); clip = false } }
                 .then(if (editorVisible) Modifier.clearAndSetSemantics {} else Modifier)
                 .then(if (worldSelected) Modifier.draggable(
                     orientation = Orientation.Vertical,
