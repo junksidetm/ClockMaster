@@ -570,6 +570,10 @@ fun FixedEdgeBlurContainer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        Box(modifier = modifier.fillMaxSize()) { content() }
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -884,11 +888,7 @@ private fun AlarmTile(
     val dateNow = java.time.Instant.ofEpochMilli(dateClock).atZone(java.time.ZoneId.systemDefault())
     val armed = alarm.enabled && (!alarm.hasSpecificDate || alarm.nextFire(dateNow) != null)
     val weightTarget = if (armed) ClockFace.WEIGHT_ON else ClockFace.WEIGHT_OFF
-    val animatedWeight by androidx.compose.animation.core.animateIntAsState(
-        targetValue = weightTarget,
-        animationSpec = tween(durationMillis = 220),
-        label = "alarmTimeWeight",
-    )
+    val animatedWeight = weightTarget
     val animatedContainer by animateColorAsState(
         targetValue = when {
             selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = .92f)
@@ -1582,54 +1582,10 @@ private fun SleepingAlarmClockIcon(
     color: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
     bellColor: Color = color.copy(alpha = 0.50f),
 ) {
-    // 1. Occasional clock ring/tilt vibration animation
     val clockRotation = remember { Animatable(0f) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(6500)
-            val angles = listOf(-5.5f, 5.5f, -5f, 5f, -3.5f, 3.5f, -2f, 2f, 0f)
-            for (angle in angles) {
-                clockRotation.animateTo(
-                    targetValue = angle,
-                    animationSpec = tween(durationMillis = 65, easing = LinearEasing),
-                )
-            }
-        }
-    }
-
-    // 2. Continuous staggered Z drift & fade animations
-    val zTransition = rememberInfiniteTransition(label = "zLanesTransition")
-
-    val z0Progress by zTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "z0",
-    )
-
-    val z1Progress by zTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, delayMillis = 850, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "z1",
-    )
-
-    val z2Progress by zTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, delayMillis = 1700, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "z2",
-    )
+    val z0Progress = 0.45f
+    val z1Progress = 0.55f
+    val z2Progress = 0.65f
 
     Canvas(modifier = modifier) {
         val strokeWidth = 3.5.dp.toPx()

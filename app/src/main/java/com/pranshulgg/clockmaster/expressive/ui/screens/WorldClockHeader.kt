@@ -167,11 +167,18 @@ internal fun AnalogueWorldClock(zone: ZoneId, now: Long, modifier: Modifier, act
     val owner = LocalLifecycleOwner.current
     // Only the draw phase observes this frame state. City rows and text remain on a 1Hz ticker.
     val frameTime = remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(owner, active) {
+    LaunchedEffect(owner, active, motion.zone) {
         if (active) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                if (ValueAnimator.areAnimatorsEnabled()) withFrameNanos { frameTime.longValue = System.currentTimeMillis() }
-                else { frameTime.longValue = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
+                val nowMs = System.currentTimeMillis()
+                frameTime.longValue = nowMs
+                val animatingHands = ValueAnimator.areAnimatorsEnabled() && motion.durationMillis > 0L && (nowMs - motion.startedAtMillis) < motion.durationMillis
+                if (animatingHands) {
+                    withFrameNanos { frameTime.longValue = System.currentTimeMillis() }
+                } else {
+                    val waitMs = (1000L - (nowMs % 1000L)).coerceIn(50L, 1000L)
+                    kotlinx.coroutines.delay(waitMs)
+                }
             }
         }
     }
