@@ -21,7 +21,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import com.pranshulgg.clockmaster.expressive.ui.theme.ClockFace
 import com.pranshulgg.clockmaster.expressive.ui.theme.Numerals
 import kotlinx.coroutines.delay
@@ -35,6 +38,40 @@ private data class ClockReelTarget(val char: Char, val location: String)
 @Composable
 internal fun WorldClockDigitalReadout(text: String, locationKey: String,
     foreground: Color, accent: Color, modifier: Modifier = Modifier, widthFraction: Float = WORLD_CLOCK_READOUT_WIDTH_FRACTION) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        BoxWithConstraints(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = text }) {
+            val displayWidth = maxWidth * widthFraction.coerceIn(.1f, 1f)
+            val metrics = timerReadoutGeometry(displayWidth, text)
+            val baseStyle = remember(metrics.capHeight) {
+                ClockFace.numerals(
+                    capHeight = metrics.capHeight,
+                    width = 82f,
+                    weight = 600,
+                    tabular = true,
+                    tracking = .008f,
+                    slashedZero = false,
+                    roundness = ClockFace.ROUNDED,
+                )
+            }
+            val split = text.length.coerceAtMost(2)
+            val annotated = remember(text, foreground, accent, split) {
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = foreground)) { append(text.substring(0, split)) }
+                    if (split < text.length) {
+                        withStyle(SpanStyle(color = accent)) { append(text.substring(split)) }
+                    }
+                }
+            }
+            Text(
+                text = annotated,
+                style = baseStyle,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+        return
+    }
     var previousText by remember { mutableStateOf(text) }
     var previousLocation by remember { mutableStateOf(locationKey) }
     val selection = remember(text, locationKey) { previousLocation != locationKey }
@@ -69,6 +106,17 @@ internal fun WorldClockDigitalReadout(text: String, locationKey: String,
 @Composable
 internal fun WorldClockCardTime(text: String, locationKey: String, style: TextStyle,
     color: Color, modifier: Modifier = Modifier) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            maxLines = 1,
+            softWrap = false,
+            modifier = modifier.clearAndSetSemantics { contentDescription = text },
+        )
+        return
+    }
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     var previous by remember { mutableStateOf(text) }

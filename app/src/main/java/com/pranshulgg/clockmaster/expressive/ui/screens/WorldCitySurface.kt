@@ -1,5 +1,6 @@
 package com.pranshulgg.clockmaster.expressive.ui.screens
 
+import android.os.Build
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -110,7 +111,8 @@ internal fun Modifier.cityCardLighting(accent: Color, dark: Boolean, selection: 
 }
 
 /** Layered blue-white illumination follows the physical clock, including shared-element motion. */
-internal fun Modifier.clockLighting(accent: Color, dark: Boolean): Modifier = drawWithCache {
+internal fun Modifier.clockLighting(accent: Color, dark: Boolean): Modifier =
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) this else drawWithCache {
     val r = size.minDimension / 2f - 4.dp.toPx()
     val centre = Offset(size.width / 2f, size.height / 2f)
     val below = centre + Offset(0f, r * .15f)
