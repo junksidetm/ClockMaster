@@ -14,6 +14,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.app.KeyguardManager
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -46,7 +47,6 @@ class AlarmServiceForeground : Service() {
             PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
             "clockmaster:alarm_wakelock"
         ).apply { setReferenceCounted(false) }
-        wakeLock?.acquire(10 * 60 * 1000L)
         vibrator = getSystemService(Vibrator::class.java)
     }
 
@@ -149,7 +149,14 @@ class AlarmServiceForeground : Service() {
             .setAutoCancel(false)
             .build()
 
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val shouldLaunchFullScreen = !pm.isInteractive || km.isKeyguardLocked
         startForeground(NOTIFICATION_ID, notification)
+        wakeLock?.acquire(10 * 60 * 1000L)
+        if (shouldLaunchFullScreen && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            try { startActivity(fullScreenIntent) } catch (_: Throwable) {}
+        }
 
         try {
             mediaPlayer?.stop()

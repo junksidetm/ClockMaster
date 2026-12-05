@@ -13,6 +13,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.app.KeyguardManager
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -127,10 +128,18 @@ class TimerAlarmService : Service() {
         }
 
         activeAlarms.add(id)
-        wakeLock?.acquire(10 * 60 * 1000L)
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val shouldLaunchFullScreen = !pm.isInteractive || km.isKeyguardLocked
 
         val alarmNotif = buildTimerAlarmNotification(id, label)
         startForeground(FOREGROUND_NOTIF_ID, alarmNotif)
+        wakeLock?.acquire(10 * 60 * 1000L)
+        if (shouldLaunchFullScreen && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            try {
+                startActivity(AlarmActivity.createTimerIntent(this, id, label.ifBlank { "Timer" }))
+            } catch (_: Throwable) {}
+        }
 
         startAlarmSound()
         startVibration()
