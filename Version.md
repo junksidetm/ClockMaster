@@ -18,3 +18,14 @@
   - Ported `Google Sans Flex` variable typography, `MaterialExpressiveTheme` (`material3:1.5.0-alpha25`, `compose-bom-alpha:2026.07.01`), `ClockDock`, `WideClockPages` adaptive tablet layout, `AlarmsScreen` + `AlarmEditSheet` / `NewAlarmPickerSheet`, `WorldClockPanel` + `RotatingGlobe` + `AddCitySheet` (`world-cities.tsv.gzip`), `TimersScreen` (`Winder`, `StackedDigits`), and `StopwatchScreen` (`StopwatchFace`) via `expressive/ExpressiveBridge.kt` while retaining ClockMaster Room DB, Pomodoro, ScreenSaver, and Settings.
 - **CI/CD Workflow:**
   - Added `.github/workflows/build.yml` for remote `assembleDebug` & `assembleRelease` builds on `ubuntu-latest`.
+
+---
+
+### [v2.3.0-expressive - CI Build Succeeded, WakeLock Ordering Hardened & Installed on 3334d261] - 2026-12-05 13:43:30 IST
+- **Status:** Completed (100% — Ready for locked-screen alarm/timer verification)
+- **CI/CD & Build Fixes:**
+  - Upgraded Gradle wrapper to `9.4.1`, AGP to `9.2.1`, Kotlin to `2.4.0`, `compileSdk = 37`, `minSdk = 26`, and resolved Expressive UI imports/annotations (`SoundPlayback.kt`, `SinglePresetEditDialog.kt`, `WorldClockPanel.kt`, `ToggleButton`).
+  - Ordered `startForeground(...)` before `WakeLock.acquire(...)` and added `Build.VERSION.SDK_INT < Build.VERSION_CODES.Q` direct `startActivity` launch when `!pm.isInteractive || km.isKeyguardLocked` in `AlarmServiceForeground` and `TimerAlarmService` (commit `d70b3c5`).
+  - GitHub Actions run `47497623661` succeeded (`assembleDebug` + `assembleRelease`).
+- **Tablet Verification (`3334d261`):**
+  - Installed `com.pranshulgg.clockmaster` `v2.3.0-expressive` (`versionCode=24`, `31,851,615` bytes), whitelisted in `deviceidle`, ART-compiled with `speed-profile`, and launched `MainActivity` (`pid=18577`, `0` errors).
