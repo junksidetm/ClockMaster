@@ -1,239 +1,272 @@
 package com.pranshulgg.clockmaster
 
-import android.app.KeyguardManager
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Context.VIBRATOR_SERVICE
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.provider.Settings
-import android.util.TypedValue
-import android.view.WindowInsetsController
-import android.widget.Button
-import android.widget.TextView
-import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat.getSystemService
-import android.view.WindowInsets
-import androidx.core.view.WindowCompat
-import android.view.View
-import com.pranshulgg.clockmaster.receiver.AlarmReceiver
-import com.pranshulgg.clockmaster.services.AlarmServiceForeground
+import android.text.format.DateFormat
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.pranshulgg.clockmaster.expressive.ui.rememberWallTicker
+import com.pranshulgg.clockmaster.expressive.ui.screens.WidePill
+import com.pranshulgg.clockmaster.expressive.ui.theme.ClockFace
+import com.pranshulgg.clockmaster.expressive.ui.theme.Numerals
+import com.pranshulgg.clockmaster.helpers.PreferencesHelper
+import com.pranshulgg.clockmaster.services.AlarmServiceForeground
+import com.pranshulgg.clockmaster.services.TimerAlarmService
+import com.pranshulgg.clockmaster.ui.theme.ClockMasterTheme
+import java.time.LocalTime
 
-class AlarmActivity : AppCompatActivity() {
-    private var mediaPlayer: MediaPlayer? = null
-    private var vibrator: Vibrator? = null
+class AlarmActivity : ComponentActivity() {
 
+    private var ringMode by mutableStateOf(MODE_ALARM)
+    private var ringLabel by mutableStateOf("Alarm")
+    private var alarmIdState by mutableStateOf(-1)
+    private var alarmSoundState by mutableStateOf<String?>(null)
+    private var alarmVibrateState by mutableStateOf(false)
+    private var snoozeMinutesState by mutableStateOf(10)
+    private var timerIdState by mutableStateOf<String?>(null)
+
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
+        PreferencesHelper.init(this)
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        val wakeLock = pm.newWakeLock(
-            PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
-            "clockmaster:alarmScreenLock"
-        )
-        wakeLock.acquire(10 * 60 * 1000L)
-
-
-//
-//        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-//            setShowWhenLocked(true)
-//            setTurnScreenOn(true)
-//            val km = getSystemService(KeyguardManager::class.java)
-//            km?.requestDismissKeyguard(this, null)
-//        } else {
-//            window.addFlags(
-//                android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-//                        or android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-//                        or android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-//            )
-//        }
-
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-            keyguardManager.requestDismissKeyguard(this, null)
         } else {
-            @Suppress("DEPRECATION")
             window.addFlags(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                        WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             )
         }
 
+        readIntent(intent)
 
-        setContentView(R.layout.activity_alarm)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = Unit
+        })
 
+        setContent {
+            val darkTheme = PreferencesHelper.getBool("dark_theme") ?: true
+            val colorSeed = PreferencesHelper.getString("seed_color") ?: "0xFF6750A4"
+            val useDynamic = PreferencesHelper.getBool("dynamic_colors") ?: false
+            val useExpressive = PreferencesHelper.getBool("use_expressive") ?: true
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-
-            window.decorView.post {
-                window.insetsController?.let { controller ->
-                    controller.hide(
-                        WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
-                    )
-                    controller.systemBarsBehavior =
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            ClockMasterTheme(
+                darkTheme = darkTheme,
+                seedColor = Color(colorSeed.removePrefix("0x").toLong(16).toInt()),
+                dynamicColor = useDynamic,
+                useExpressive = useExpressive
+            ) {
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                    if (ringMode == MODE_TIMER) {
+                        RingingContent(
+                            title = ringLabel.ifBlank { "Timer" },
+                            subtitle = "Time's up",
+                            primaryLabel = "Stop",
+                            secondaryLabel = "+1 min",
+                            onPrimary = {
+                                timerIdState?.let { TimerAlarmService.stopAlarm(this@AlarmActivity, it) }
+                                finish()
+                            },
+                            onSecondary = {
+                                timerIdState?.let { TimerAlarmService.addOneMinute(this@AlarmActivity, it) }
+                                finish()
+                            }
+                        )
+                    } else {
+                        RingingContent(
+                            title = ringLabel.ifBlank { "Alarm" },
+                            subtitle = null,
+                            primaryLabel = "Dismiss",
+                            secondaryLabel = "Snooze $snoozeMinutesState min",
+                            onPrimary = {
+                                val stop = Intent(this@AlarmActivity, AlarmServiceForeground::class.java).apply {
+                                    action = AlarmServiceForeground.ACTION_STOP
+                                    putExtra("id", alarmIdState)
+                                }
+                                startService(stop)
+                                finish()
+                            },
+                            onSecondary = {
+                                val snooze = Intent(this@AlarmActivity, AlarmServiceForeground::class.java).apply {
+                                    action = AlarmServiceForeground.ACTION_SNOOZE
+                                    putExtra("id", alarmIdState)
+                                    putExtra("label", ringLabel)
+                                    putExtra("vibrate", alarmVibrateState)
+                                    putExtra("sound", alarmSoundState)
+                                    putExtra("snoozeTime", snoozeMinutesState)
+                                }
+                                ContextCompat.startForegroundService(this@AlarmActivity, snooze)
+                                finish()
+                            }
+                        )
+                    }
                 }
             }
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                (View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
-            @Suppress("DEPRECATION")
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            @Suppress("DEPRECATION")
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        }
-
-        val label = intent.getStringExtra("label") ?: "Alarm"
-        val soundUriString = intent.getStringExtra("sound")
-        val vibrate = intent.getBooleanExtra("vibrate", false)
-        val alarmId = intent.getIntExtra("id", -1) ?: -1
-        val soundUri =
-            soundUriString?.let { Uri.parse(it) } ?: Settings.System.DEFAULT_ALARM_ALERT_URI
-        val snoozeTime = intent.getIntExtra("snoozeTime", 10)
-
-        val alarmTimeHour = findViewById<TextView>(R.id.alarm_hour)
-        val alarmTimeMinute = findViewById<TextView>(R.id.alarm_minute)
-        val screenWidth = resources.displayMetrics.widthPixels
-        alarmTimeHour.setTextSize(TypedValue.COMPLEX_UNIT_PX, screenWidth / 2.5f)
-        alarmTimeMinute.setTextSize(TypedValue.COMPLEX_UNIT_PX, screenWidth / 2.5f)
-
-
-
-        findViewById<TextView>(R.id.alarmLabel)?.text = label
-
-        startRingtone(soundUriString)
-        if (vibrate) startVibration()
-
-        findViewById<Button>(R.id.dismissButton)?.setOnClickListener {
-            stopAlarm()
-            finish()
-        }
-
-        findViewById<Button>(R.id.snoozeButton)?.setOnClickListener {
-            stopAlarm()
-            scheduleSnooze(alarmId, label, snoozeTime)
-//            val snoozeTime = System.currentTimeMillis() + 10 * 60 * 1000 // 10 mins
-//            val snoozeTime = System.currentTimeMillis() + 10_000 // 10 sec
-//
-//            val alarmManager =
-//                getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-//
-//            val snoozeIntent = Intent(this, AlarmActivity::class.java).apply {
-//                putExtra("label", label)
-//                putExtra("id", alarmId)
-//                putExtra("vibrate", vibrate)
-//                putExtra("sound", soundUri.toString())
-//            }
-//
-//            val snoozePendingIntent = PendingIntent.getService(
-//                this,
-//                alarmId,
-//                snoozeIntent,
-//                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-//            )
-//
-//            try {
-//
-//                alarmManager.setExactAndAllowWhileIdle(
-//                    android.app.AlarmManager.RTC_WAKEUP,
-//                    snoozeTime,
-//                    snoozePendingIntent
-//                )
-//
-//            } catch (e: SecurityException) {
-//            }
-            finish()
         }
     }
 
-    private fun startRingtone(soundUriString: String?) {
-        val uri = if (!soundUriString.isNullOrEmpty() && soundUriString != "default") {
-            android.net.Uri.parse(soundUriString)
-        } else {
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        }
-
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-
-        mediaPlayer = MediaPlayer().apply {
-            setDataSource(applicationContext, uri)
-            setAudioAttributes(attributes)
-            isLooping = true
-            prepare()
-            start()
-        }
-
-
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readIntent(intent)
     }
 
-    private fun startVibration() {
-        vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 500, 500), 0))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator?.vibrate(longArrayOf(0, 500, 500), 0)
-        }
+    private fun readIntent(i: Intent?) {
+        ringMode = i?.getStringExtra(EXTRA_MODE) ?: MODE_ALARM
+        ringLabel = i?.getStringExtra("label") ?: if (ringMode == MODE_TIMER) "Timer" else "Alarm"
+        alarmIdState = i?.getIntExtra("id", -1) ?: -1
+        alarmSoundState = i?.getStringExtra("sound")
+        alarmVibrateState = i?.getBooleanExtra("vibrate", false) ?: false
+        snoozeMinutesState = i?.getIntExtra("snoozeTime", 10) ?: 10
+        timerIdState = i?.getStringExtra(TimerAlarmService.EXTRA_TIMER_ID)
     }
 
-    private fun stopAlarm() {
-        mediaPlayer?.let {
-            it.stop()
-            it.release()
-        }
-        mediaPlayer = null
-        vibrator?.cancel()
+    companion object {
+        const val EXTRA_MODE = "extra_mode"
+        const val MODE_ALARM = "alarm"
+        const val MODE_TIMER = "timer"
 
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val alarmId = intent.getIntExtra("id", -1)
-        if (alarmId != -1) nm.cancel(alarmId)
+        fun createAlarmIntent(
+            context: Context,
+            alarmId: Int,
+            label: String,
+            soundUri: String?,
+            vibrate: Boolean,
+            snoozeTime: Int
+        ): Intent = Intent(context, AlarmActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_MODE, MODE_ALARM)
+            putExtra("id", alarmId)
+            putExtra("label", label)
+            putExtra("sound", soundUri)
+            putExtra("vibrate", vibrate)
+            putExtra("snoozeTime", snoozeTime)
+        }
+
+        fun createTimerIntent(
+            context: Context,
+            timerId: String,
+            label: String
+        ): Intent = Intent(context, AlarmActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_MODE, MODE_TIMER)
+            putExtra(TimerAlarmService.EXTRA_TIMER_ID, timerId)
+            putExtra("label", label)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RingingContent(
+    title: String,
+    subtitle: String?,
+    primaryLabel: String,
+    secondaryLabel: String,
+    onPrimary: () -> Unit,
+    onSecondary: () -> Unit,
+) {
+    val wallNow by rememberWallTicker()
+    val time = LocalTime.now()
+    val context = LocalContext.current
+    val is24Hour = DateFormat.is24HourFormat(context)
+    val formattedTime = if (is24Hour) {
+        "%02d:%02d".format(time.hour, time.minute)
+    } else {
+        "%02d:%02d".format((time.hour % 12).takeIf { it != 0 } ?: 12, time.minute)
     }
 
-
-    private fun scheduleSnooze(id: Int, label: String, mins: Int) {
-        val am = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-        val trigger = System.currentTimeMillis() + mins * 60 * 1000L
-        android.widget.Toast.makeText(
-            this@AlarmActivity,
-            "Snoozed for $mins ${if (mins == 1) "minute" else "minutes"}",
-            android.widget.Toast.LENGTH_LONG
-        ).show()
-
-        val alarmIntent = Intent(this, AlarmReceiver::class.java).apply {
-            putExtra("id", id)
-            putExtra("label", "Snoozed Alarm • $label")
-            putExtra("snoozeTime", trigger)
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val compact = maxHeight < 600.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = if (compact) 12.dp else 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMediumEmphasized,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (subtitle != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                Spacer(Modifier.height(if (compact) 8.dp else 28.dp))
+                Numerals(
+                    text = formattedTime,
+                    capHeight = if (compact) 64.dp else 132.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    width = ClockFace.CONDENSED,
+                    weight = ClockFace.WEIGHT_ON,
+                    tracking = ClockFace.CONDENSED_TRACKING,
+                )
+            }
+            Spacer(Modifier.height(if (compact) 12.dp else 56.dp))
+            WidePill(
+                text = primaryLabel,
+                onClick = onPrimary,
+                container = MaterialTheme.colorScheme.tertiaryContainer,
+                content = MaterialTheme.colorScheme.onTertiaryContainer,
+                height = if (compact) 56.dp else 96.dp,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = primaryLabel },
+            )
+            Spacer(Modifier.height(12.dp))
+            WidePill(
+                text = secondaryLabel,
+                onClick = onSecondary,
+                outlined = true,
+                content = MaterialTheme.colorScheme.onSurface,
+                height = if (compact) 56.dp else 72.dp,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = secondaryLabel },
+            )
         }
-        val pending = android.app.PendingIntent.getBroadcast(
-            this, id, alarmIntent,
-            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
-        )
-        am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, trigger, pending)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        stopAlarm()
     }
 }

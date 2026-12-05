@@ -9,11 +9,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:allowBackup="true"
@@ -31,19 +30,20 @@
             android:theme="@style/Theme.ClockMaster.DarkLaunch">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
         <activity
             android:name=".AlarmActivity"
+            android:exported="false"
             android:excludeFromRecents="true"
             android:hardwareAccelerated="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleInstance"
             android:showWhenLocked="true"
-            android:theme="@style/alarmActivityTheme"
-            android:turnScreenOn="true" />
+            android:turnScreenOn="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|fontScale"
+            android:theme="@style/Theme.ClockMaster.DarkLaunch" />
 
         <activity
             android:name=".ScreenSaverActivity"
@@ -52,8 +52,18 @@
 
         <receiver
             android:name=".receiver.AlarmReceiver"
-            android:exported="true" />
+            android:exported="false" />
 
+        <receiver
+            android:name=".receiver.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".services.StopwatchForegroundService"
@@ -89,14 +99,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|dataSync" />
 
-
         <receiver
             android:name=".home_widgets.DigitalClockWidgetProvider"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
-
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/digital_clock_widget_info" />
@@ -110,8 +118,5 @@
                 android:resource="@xml/analog_clock_widget_info" />
         </receiver>
 
-
     </application>
-
-
 </manifest>

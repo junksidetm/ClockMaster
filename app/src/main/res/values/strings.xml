@@ -1,3 +1,10 @@
 <resources>
     <string name="app_name">Clock Master</string>
+    <string name="alarm_schedule_action">Schedule alarm</string>
+    <string name="alarm_date_cancel">Cancel</string>
+    <string name="alarm_date_done">Done</string>
+    <string name="alarm_date_invalid">Choose a valid date or cancel the scheduled date.</string>
+    <string name="alarm_date_past">Choose a future date or time. This scheduled time has passed.</string>
+    <string name="alarm_date_expired">Date passed</string>
+    <string name="alarm_date_dst">Clocks change on this date. Alarm will ring on %1$s at %2$s.</string>
 </resources>

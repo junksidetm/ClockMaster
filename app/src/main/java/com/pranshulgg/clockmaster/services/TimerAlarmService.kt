@@ -1,16 +1,30 @@
 package com.pranshulgg.clockmaster.services
 
-import android.app.*
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.pranshulgg.clockmaster.AlarmActivity
 import com.pranshulgg.clockmaster.R
+import com.pranshulgg.clockmaster.models.TimerState
+import com.pranshulgg.clockmaster.repository.TimerRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.Collections
 import java.util.HashSet
 
@@ -20,12 +34,13 @@ class TimerAlarmService : Service() {
         private const val FOREGROUND_CHANNEL_ID = "timer_alarm_fg_channel"
         private const val FOREGROUND_NOTIF_ID = 2001
 
-        private const val ALARM_CHANNEL_ID = "timer_alarm_channel"
+        private const val ALARM_CHANNEL_ID = "timer_alarm_channel_v2"
         private const val ALARM_NOTIF_ID_BASE = 3000
 
         const val EXTRA_TIMER_ID = "extra_timer_id"
         const val EXTRA_LABEL = "extra_label"
         const val ACTION_STOP = "com.pranshulgg.clockmaster.ACTION_STOP_ALARM"
+        const val ACTION_ADD_MINUTE = "com.pranshulgg.clockmaster.ACTION_ADD_TIMER_MINUTE"
 
         private val activeAlarms: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
@@ -34,11 +49,7 @@ class TimerAlarmService : Service() {
                 putExtra(EXTRA_TIMER_ID, timerId)
                 putExtra(EXTRA_LABEL, label)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(i)
-            } else {
-                context.startService(i)
-            }
+            ContextCompat.startForegroundService(context, i)
         }
 
         fun stopAlarm(context: Context, timerId: String) {
@@ -46,70 +57,96 @@ class TimerAlarmService : Service() {
                 action = ACTION_STOP
                 putExtra(EXTRA_TIMER_ID, timerId)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(i)
-            } else {
-                context.startService(i)
+            ContextCompat.startForegroundService(context, i)
+        }
+
+        fun addOneMinute(context: Context, timerId: String) {
+            val i = Intent(context, TimerAlarmService::class.java).apply {
+                action = ACTION_ADD_MINUTE
+                putExtra(EXTRA_TIMER_ID, timerId)
             }
+            ContextCompat.startForegroundService(context, i)
         }
     }
 
-
     private var mediaPlayer: MediaPlayer? = null
-    private var currentTimerId: String? = null
+    private var vibrator: Vibrator? = null
+    private var wakeLock: PowerManager.WakeLock? = null
 
+    @Suppress("DEPRECATION")
     override fun onCreate() {
         super.onCreate()
         createChannels()
-        val fgNotif = NotificationCompat.Builder(this, FOREGROUND_CHANNEL_ID)
-            .setContentTitle("Timer alarm service")
-            .setContentText("Managing alarms")
-            .setSmallIcon(R.drawable.hourglass_empty)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setOngoing(true)
-            .build()
-
-        startForeground(FOREGROUND_NOTIF_ID, fgNotif)
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+            "clockmaster:timer_wakelock"
+        ).apply { setReferenceCounted(false) }
+        vibrator = getSystemService(Vibrator::class.java)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
+        val id = intent?.getStringExtra(EXTRA_TIMER_ID)
+
         if (action == ACTION_STOP) {
-            val id = intent.getStringExtra(EXTRA_TIMER_ID)
             stopAlarmForId(id)
             if (activeAlarms.isEmpty()) stopSelf()
             return START_NOT_STICKY
         }
 
-        val id = intent?.getStringExtra(EXTRA_TIMER_ID) ?: return START_NOT_STICKY
-        val label = intent.getStringExtra(EXTRA_LABEL) ?: ""
+        if (action == ACTION_ADD_MINUTE) {
+            if (id != null) {
+                CoroutineScope(Dispatchers.Default).launch {
+                    val existing = TimerRepository.timers.value.firstOrNull { it.id == id }
+                    if (existing != null) {
+                        TimerRepository.updateTimer(
+                            existing.copy(
+                                remainingMillis = 60_000L,
+                                initialMillis = maxOf(existing.initialMillis, 60_000L),
+                                state = TimerState.Running
+                            )
+                        )
+                        TimerForegroundService.startServiceIfTimersExist(applicationContext)
+                    }
+                }
+                stopAlarmForId(id)
+            }
+            if (activeAlarms.isEmpty()) stopSelf()
+            return START_NOT_STICKY
+        }
 
+        if (id == null) {
+            if (activeAlarms.isEmpty()) stopSelf()
+            return START_NOT_STICKY
+        }
+
+        val label = intent.getStringExtra(EXTRA_LABEL) ?: ""
         if (activeAlarms.contains(id)) {
-            return START_STICKY
+            return START_NOT_STICKY
         }
 
         activeAlarms.add(id)
-        currentTimerId = id
+        wakeLock?.acquire(10 * 60 * 1000L)
+
+        val alarmNotif = buildTimerAlarmNotification(id, label)
+        startForeground(FOREGROUND_NOTIF_ID, alarmNotif)
 
         startAlarmSound()
-
-        postAlarmNotification(id, label)
-
-        return START_STICKY
+        startVibration()
+        return START_NOT_STICKY
     }
 
     private fun startAlarmSound() {
+        if (mediaPlayer != null) return
         try {
             val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getActualDefaultRingtoneUri(
-                    this,
-                    RingtoneManager.TYPE_NOTIFICATION
-                )
-            val mp = MediaPlayer().apply {
+                ?: Uri.parse("android.resource://$packageName/${R.raw.alarm_fallback}")
+            mediaPlayer = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
                 setDataSource(this@TimerAlarmService, uri)
@@ -117,124 +154,120 @@ class TimerAlarmService : Service() {
                 prepare()
                 start()
             }
-            mediaPlayer = mp
-        } catch (t: Throwable) {
-            t.printStackTrace()
+        } catch (_: Throwable) {
         }
     }
 
-    private fun postAlarmNotification(timerId: String, label: String) {
-        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+    private fun startVibration() {
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 300, 200, 300, 900), 0), attrs)
+    }
+
+    private fun buildTimerAlarmNotification(timerId: String, label: String): Notification {
         val notifId = ALARM_NOTIF_ID_BASE + (timerId.hashCode() and 0xffff)
+
+        val fullScreenIntent = AlarmActivity.createTimerIntent(
+            context = this,
+            timerId = timerId,
+            label = label.ifBlank { "Timer" }
+        )
+        val fullScreenPending = PendingIntent.getActivity(
+            this,
+            notifId,
+            fullScreenIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val stopIntent = Intent(this, TimerAlarmService::class.java).apply {
             action = ACTION_STOP
             putExtra(EXTRA_TIMER_ID, timerId)
         }
         val stopPending = PendingIntent.getService(
-            this, notifId + 1, stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+            this,
+            notifId + 1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val deleteIntent = Intent(this, TimerAlarmService::class.java).apply {
-            action = ACTION_STOP
+        val addMinIntent = Intent(this, TimerAlarmService::class.java).apply {
+            action = ACTION_ADD_MINUTE
             putExtra(EXTRA_TIMER_ID, timerId)
         }
-        val deletePending = PendingIntent.getService(
-            this, notifId + 2, deleteIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+        val addMinPending = PendingIntent.getService(
+            this,
+            notifId + 2,
+            addMinIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val contentText = "Timer completed $label"
-
-        val n = NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
-            .setContentTitle("Timer completed")
-            .setContentText(contentText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+        val title = label.ifBlank { "Timer" }
+        return NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText("Time's up")
             .setSmallIcon(R.drawable.notifications_active)
-            .addAction(
-                android.R.drawable.ic_media_pause,
-                "Stop",
-                stopPending
-            )
+            .addAction(android.R.drawable.ic_media_pause, "Stop", stopPending)
+            .addAction(android.R.drawable.ic_input_add, "+1 min", addMinPending)
             .setColor(ContextCompat.getColor(applicationContext, R.color.notification_primary))
-            .setColorized(true)
-            .setAutoCancel(true)
-            .setDeleteIntent(deletePending)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
-            .setOnlyAlertOnce(false)
+            .setDeleteIntent(stopPending)
+            .setFullScreenIntent(fullScreenPending, true)
+            .setContentIntent(fullScreenPending)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
             .build()
-
-        nm.notify(notifId, n)
     }
 
     private fun stopAlarmForId(timerId: String?) {
-        if (timerId == null) return
-        activeAlarms.remove(timerId)
-
-        mediaPlayer?.let {
-            try {
-                it.stop()
-            } catch (e: Exception) {
-            }
-            try {
-                it.release()
-            } catch (_: Exception) {
-            }
+        if (timerId != null) {
+            activeAlarms.remove(timerId)
+            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(ALARM_NOTIF_ID_BASE + (timerId.hashCode() and 0xffff))
         }
-        mediaPlayer = null
-
-        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        val notifId = ALARM_NOTIF_ID_BASE + (timerId.hashCode() and 0xffff)
-        nm.cancel(notifId)
-
         if (activeAlarms.isEmpty()) {
+            try { mediaPlayer?.stop() } catch (_: Exception) {}
+            try { mediaPlayer?.release() } catch (_: Exception) {}
+            mediaPlayer = null
+            vibrator?.cancel()
+            if (wakeLock?.isHeld == true) wakeLock?.release()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
     }
 
     override fun onDestroy() {
-        super.onDestroy()
-        try {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-        } catch (_: Exception) {
-        }
+        try { mediaPlayer?.stop() } catch (_: Exception) {}
+        try { mediaPlayer?.release() } catch (_: Exception) {}
         mediaPlayer = null
-        val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        vibrator?.cancel()
+        if (wakeLock?.isHeld == true) wakeLock?.release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         activeAlarms.clear()
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun createChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java)
-
-            val fgChannel = NotificationChannel(
-                FOREGROUND_CHANNEL_ID,
-                "Alarm service",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Foreground helper for alarm service"
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(FOREGROUND_CHANNEL_ID, "Timer service", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Background timer helper"
                 setShowBadge(false)
             }
-            nm.createNotificationChannel(fgChannel)
-
-            val alarmChannel = NotificationChannel(
-                ALARM_CHANNEL_ID,
-                "Timer alarms",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Notifications for completed timers (alarms)"
-                setShowBadge(true)
-                enableLights(true)
-                enableVibration(true)
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(ALARM_CHANNEL_ID, "Timer alarms", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Completed timer alerts"
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                setBypassDnd(true)
             }
-            nm.createNotificationChannel(alarmChannel)
-        }
+        )
     }
 }
