@@ -601,7 +601,7 @@ fun ExpressiveHomeShell(
                 ) {
                     HorizontalPager(
                         state = pagerState,
-                        beyondViewportPageCount = Tab.entries.size - 1,
+                        beyondViewportPageCount = 1,
                         key = { Tab.entries[it].key },
                         userScrollEnabled = pageGesturesEnabled,
                         flingBehavior = PagerDefaults.flingBehavior(
