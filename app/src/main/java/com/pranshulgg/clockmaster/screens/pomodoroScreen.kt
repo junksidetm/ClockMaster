@@ -232,7 +232,6 @@ fun PomodoroScreen(viewModel: PomodoroViewModel = viewModel(), navController: Na
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         checkedContainerColor = MaterialTheme.colorScheme.errorContainer
                     ),
-                    shapes = ToggleButtonDefaults.shapes(),
                     checked = isRunning,
                     onCheckedChange = { checked ->
                         viewModel.startPauseToggle()

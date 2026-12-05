@@ -1470,7 +1470,7 @@ private fun ScheduledDateLabel(alarm: Alarm, armed: Boolean, expired: Boolean, i
             ?: alarm.repeatLabel()
         date.uppercase(locale)
     }
-    val suffix = if (expired) " · " + androidx.compose.ui.res.stringResource(com.pranshulgg.clockmaster.expressive.R.string.alarm_date_expired).uppercase(locale) else ""
+    val suffix = if (expired) " · " + androidx.compose.ui.res.stringResource(com.pranshulgg.clockmaster.R.string.alarm_date_expired).uppercase(locale) else ""
     val weight = if (armed) DAY_WEIGHT_ON else DAY_WEIGHT_OFF
     val labelInk = if (armed) ink else ink.copy(alpha = .30f)
     val measurer = rememberTextMeasurer()

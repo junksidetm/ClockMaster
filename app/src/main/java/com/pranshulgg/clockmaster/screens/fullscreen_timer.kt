@@ -249,7 +249,6 @@ fun FullscreenTimerScreen(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         checkedContainerColor = MaterialTheme.colorScheme.errorContainer
                     ),
-                    shapes = ToggleButtonDefaults.shapes(),
                     checked = timer.state != TimerState.Paused,
                     onCheckedChange = { checked ->
                         if (timer.state == TimerState.Running) {

@@ -201,7 +201,6 @@ fun StopwatchScreen() {
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         checkedContainerColor = MaterialTheme.colorScheme.errorContainer
                     ),
-                    shapes = ToggleButtonDefaults.shapes(),
                     checked = isRunning,
                     onCheckedChange = { checked ->
                         if (checked) {
@@ -276,7 +275,7 @@ fun StopwatchScreen() {
 //                                ),
 //                                checked = isRunning,
 //
-//                                shapes = ToggleButtonDefaults.shapes(),
+//
 ////                                onClick = {
 ////                                    val i =
 ////                                        Intent(ctx, StopwatchForegroundService::class.java).apply {

@@ -130,6 +130,7 @@ data class WorldClockCallbacks(
 
 val LocalWorldClockCallbacks = androidx.compose.runtime.staticCompositionLocalOf { WorldClockCallbacks() }
 
+@Composable
 fun WorldClockPanel(
     flatPortrait: Boolean = false,
     hourFormat: com.pranshulgg.clockmaster.expressive.data.HourFormat = com.pranshulgg.clockmaster.expressive.data.HourFormat.SYSTEM,
