@@ -40,3 +40,18 @@
   - `ExpressiveBridge.kt`: Reduced `HorizontalPager` `beyondViewportPageCount` from `3` to `1`.
 - **CI/CD & Tablet Verification (`3334d261`):**
   - GitHub Actions run `47498684243` succeeded; installed cleanly onto `3334d261`, whitelisted in `deviceidle`, ART-compiled (`speed-profile`), and launched `MainActivity` (`pid=19677`, `0` errors).
+
+---
+
+### [v2.3.2-expressive - Signed R8 Release, Static ClockDock & Fast Tab Switching] - 2026-12-05 14:24:00 IST
+- **Status:** Completed (100% — Verified on `3334d261` Lenovo TB-X304L)
+- **Changes Applied (`74db2cc`, `4b6a29e`, `ef0a8f8`):**
+  - Enabled R8 minification (`isMinifyEnabled = true`, `isShrinkResources = true`) and persistent release keystore signing (`junksidetm/ClockMaster` GitHub Secrets) via `.github/workflows/build.yml`, reducing release APK size from ~31.8 MB debug/unminified to `9,745,327` bytes.
+  - `ClockDock.kt`: Removed all dock animations (`Animatable`, `addAlpha`/`addScale`/`dockShift`, `luminousElasticClickable`, tab icon rotation/scale, and `shadowElevation` glow); indicator offset now tracks `pagePosition` directly.
+  - `ExpressiveBridge.kt` & `WideClockPages.kt`: Replaced slow `spring(380f, 0.86f)` / `spring(300f)` tab transitions with `tween(140, easing = FastOutSlowInEasing)` (`fadeIn(tween(110))` / `fadeOut(tween(80))`), scoped Timer/Stopwatch `StateFlow` collection to active tabs, set `beyondViewportPageCount = 0`, and gated `LayerOutsets` / `featheredVerticalViewport` / `MechanicalText` blur on `SDK_INT >= S`.
+  - `WorldClockDigitalReadout.kt` & `WorldCitySurface.kt`: Short-circuited `WorldClockDigitalReadout` and `WorldClockCardTime` to a single lightweight `Text` composable on `SDK_INT < S` (eliminating 8× `WorldClockReel` + `InkTight` `rememberTextMeasurer()` allocations every second), and skipped 3-layer radial-gradient `clockLighting` on `SDK_INT < S`.
+- **CI/CD & Tablet Verification (`3334d261`, `pid=20947`, `ZERO FATAL ERRORS`):**
+  - GitHub Actions run `47500680542` (`ef0a8f8`) succeeded; `app-release.apk` (`9,745,327` bytes) installed with `adb install -r` and ART-compiled (`speed-profile`).
+  - `dumpsys gfxinfo` (IDLE 3s on Alarms): `4 frames` rendered (down from `16`), `50th percentile: 25ms` (down from `109ms`), `90th percentile: 28ms` (down from `150ms`).
+  - `dumpsys gfxinfo` (Warm Swipe `0 -> 1` / `1 -> 0`): `50th percentile: 24ms` / `31ms`, `90th percentile: 77ms` / `57ms` (down from `85ms` / `400ms`).
+  - `dumpsys gfxinfo` (`ClockDock` taps): `Alarms -> World` (`50th: 21ms`, `90th: 105ms`), `World -> Timers` (`50th: 32ms`, `90th: 89ms`), `Timers -> Stopwatch` (`2 frames`, `50th: 23ms`), `Stopwatch -> Alarms` (`2 frames`, `50th: 21ms`).
